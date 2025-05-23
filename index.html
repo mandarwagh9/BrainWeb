@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>YouTube History Graph from JSON</title>
+<style>
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden; /* Hide scrollbars as SVG takes full screen */
+    background: #121212; /* Dark background for the page */
+  }
+  svg {
+    width: 100vw; /* Viewport width */
+    height: 100vh; /* Viewport height */
+    display: block; /* Remove extra space below SVG if any */
+  }
+  .node circle {
+    stroke: #fff; /* White stroke for circles */
+    stroke-width: 1.5px;
+    cursor: pointer; /* Indicate nodes are interactive */
+  }
+  .node text {
+    fill: #eee; /* Light text color */
+    font-size: 10px;
+    pointer-events: none; /* Text doesn't block mouse events on the circle */
+    user-select: none; /* Prevent text selection */
+    text-anchor: middle; /* Center text horizontally */
+    dominant-baseline: central; /* Center text vertically relative to its y-coordinate */
+  }
+  .tooltip {
+    position: absolute; /* Position relative to the page */
+    padding: 10px;
+    background: rgba(0,0,0,0.85); /* Semi-transparent dark background */
+    color: #fff; /* White text */
+    border-radius: 5px;
+    pointer-events: none; /* Tooltip doesn't interfere with mouse events */
+    font-size: 13px;
+    font-family: monospace;
+    max-width: 350px; /* Limit tooltip width */
+    opacity: 0; /* Initially hidden */
+    transition: opacity 0.2s ease-in-out; /* Smooth fade in/out */
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    z-index: 1001; /* Ensure tooltip is on top */
+  }
+  .link {
+    stroke: #777; /* Lighter gray for links */
+    stroke-opacity: 0.5;
+    stroke-width: 1.5px;
+  }
+  #statusMessage {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: #e0e0e0;
+    background: rgba(30,30,30,0.8); /* Slightly different background for status */
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 14px;
+    z-index: 1000;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+</style>
+</head>
+<body>
+
+<div id="tooltip" class="tooltip"></div>
+<div id="statusMessage">Loading data...</div>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+  // --- Global D3 and Data Variables ---
+  let nodes = [];
+  let links = [];
+  let simulation, svg, g, tooltip, colorScale, zoomBehavior; // Renamed color to colorScale for clarity
+  let linkElements, nodeElements;
+
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+
+  // --- Helper Functions ---
+  const getNodeRadius = (group) => {
+    switch(group){
+      case "internet": return 35; // Slightly larger root
+      case "website": return 25;  // YouTube node
+      case "channel": return 18;  // Channel nodes
+      case "video": return 10;    // Video nodes (watched)
+      default: return 12;         // Default for any other type
+    }
+  };
+
+  function getSafeId(text, prefix = "") {
+    if (!text || typeof text !== 'string') return `${prefix}unknown-${Math.random().toString(36).substring(2, 7)}`;
+    let id = text.trim().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').toLowerCase();
+    if (id.length > 60) id = id.substring(0, 60); // Truncate long IDs
+    if (!id) return `${prefix}empty-${Math.random().toString(36).substring(2, 7)}`; // Handle cases where name becomes empty
+    return `${prefix}${id}`;
+  }
+
+  // --- YouTube History Processing ---
+  function processHistoryData(historyData) {
+    const nodeMap = new Map();
+
+    const internetNode = { id: "Internet", group: "internet", name: "The Internet" };
+    nodes.push(internetNode);
+    nodeMap.set(internetNode.id, internetNode);
+
+    const youtubeNode = { id: "YouTube", group: "website", name: "YouTube" };
+    nodes.push(youtubeNode);
+    nodeMap.set(youtubeNode.id, youtubeNode);
+    links.push({ source: internetNode.id, target: youtubeNode.id });
+
+    historyData.forEach(item => {
+      let videoId = null;
+      if (item.url) {
+          try {
+              const urlObj = new URL(item.url);
+              if (urlObj.hostname && (urlObj.hostname.includes("youtube.com") || urlObj.hostname.includes("youtu.be")) && urlObj.searchParams.has("v")) {
+                  videoId = urlObj.searchParams.get("v");
+              } else if (urlObj.hostname && urlObj.hostname.includes("youtu.be")) { // For youtu.be short links
+                  videoId = urlObj.pathname.substring(1);
+              }
+          } catch (e) {
+              console.warn("Could not parse video URL:", item.url, e);
+          }
+      }
+
+      if (!videoId) {
+          console.warn("Skipping item due to missing/invalid videoId from URL:", item);
+          return;
+      }
+
+      const videoNodeId = getSafeId(videoId, "video-");
+      const channelName = item.channel || "Unknown Channel";
+      const channelNodeId = getSafeId(channelName, "channel-");
+
+      if (!nodeMap.has(channelNodeId)) {
+        const newChannel = {
+          id: channelNodeId,
+          group: "channel",
+          name: channelName,
+          data: { channelUrl: item.channelUrl } // Store extra data
+        };
+        nodes.push(newChannel);
+        nodeMap.set(channelNodeId, newChannel);
+        links.push({ source: youtubeNode.id, target: channelNodeId });
+      }
+
+      if (nodeMap.has(videoNodeId)) {
+        const existingVideoNode = nodeMap.get(videoNodeId);
+        existingVideoNode.watchedCount = (existingVideoNode.watchedCount || 0) + 1;
+        if (item.watchedAt) existingVideoNode.data.lastWatchedTimestamp = item.watchedAt;
+      } else {
+        const newVideo = {
+          id: videoNodeId,
+          group: "video",
+          name: item.title || "Unknown Video Title", // Use 'name' consistently for display
+          data: { // Store extra data in a 'data' object
+            videoUrl: item.url,
+            originalTitle: item.title,
+            lastWatchedTimestamp: item.watchedAt
+          },
+          watched: true, // All videos from history are watched
+          watchedCount: 1
+        };
+        nodes.push(newVideo);
+        nodeMap.set(videoNodeId, newVideo);
+        links.push({ source: channelNodeId, target: videoNodeId });
+      }
+    });
+    document.getElementById('statusMessage').textContent = `Processed ${historyData.length} items.`;
+  }
+
+  // --- D3 Drag Handler ---
+  function drag(sim) {
+    function dragstarted(event, d) { if (!event.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; }
+    function dragged(event, d) { d.fx = event.x; d.fy = event.y; }
+    function dragended(event, d) { if (!event.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }
+    return d3.drag().on("start", dragstarted).on("drag", dragged).on("end", dragended);
+  }
+
+  // --- D3 Event Handlers (for Tooltip) ---
+  function handleMouseOver(event, d) {
+    tooltip.style("opacity", 1);
+    let html = `<strong>${d.name || d.id}</strong><br/>Type: ${d.group}`;
+    if (d.group === "video" && d.data) {
+      if (d.data.originalTitle && d.data.originalTitle !== d.name) html += `<br/>Full Title: ${d.data.originalTitle}`;
+      if (d.watchedCount > 1) html += `<br/>Watched: ${d.watchedCount} times`;
+      else html += `<br/>Status: Watched`;
+      if (d.data.lastWatchedTimestamp) html += `<br/>Last: ${d.data.lastWatchedTimestamp}`;
+      if (d.data.videoUrl) html += `<br/>URL: <a href="${d.data.videoUrl}" target="_blank" style="color: #80bfff;">Open</a>`;
+    } else if (d.group === "channel" && d.data && d.data.channelUrl) {
+        html += `<br/>URL: <a href="${d.data.channelUrl}" target="_blank" style="color: #80bfff;">Open</a>`;
+    }
+    tooltip.html(html);
+
+    // Highlight connected nodes and links (optional)
+    linkElements.style('stroke-opacity', l => (l.source === d || l.target === d) ? 1 : 0.2)
+                .style('stroke-width', l => (l.source === d || l.target === d) ? 2.5 : 1.5);
+    nodeElements.style('opacity', n => (isConnected(d, n) || n === d) ? 1 : 0.3);
+  }
+
+  function handleMouseMove(event) {
+    tooltip.style("left", (event.pageX + 15) + "px")
+           .style("top", (event.pageY + 15) + "px");
+  }
+
+  function handleMouseOut(event, d) {
+    tooltip.style("opacity", 0);
+    // Reset highlighting
+    linkElements.style('stroke-opacity', 0.5).style('stroke-width', 1.5);
+    nodeElements.style('opacity', 1);
+  }
+
+  // Helper for highlighting
+  let adjlist = [];
+  function buildAdjList() {
+    adjlist = [];
+    links.forEach(function(l) {
+        const sourceId = l.source.id || l.source;
+        const targetId = l.target.id || l.target;
+        adjlist[sourceId] = adjlist[sourceId] || [];
+        adjlist[sourceId].push(targetId);
+        adjlist[targetId] = adjlist[targetId] || [];
+        adjlist[targetId].push(sourceId);
+    });
+  }
+  function isConnected(a, b) {
+    return adjlist[a.id]?.includes(b.id) || adjlist[b.id]?.includes(a.id);
+  }
+
+
+  // --- D3 Graph Initialization and Update ---
+  function initializeGraph() {
+    svg = d3.select("body").append("svg")
+      .attr("width", width)
+      .attr("height", height);
+
+    g = svg.append("g").attr("class", "everything"); // Main container for zoom
+    tooltip = d3.select("#tooltip");
+
+    colorScale = d3.scaleOrdinal(d3.schemeCategory10) // Using a standard D3 color scheme
+      .domain(["internet", "website", "channel", "video", "other"]);
+
+    simulation = d3.forceSimulation(nodes)
+      .force("link", d3.forceLink(links).id(d => d.id).distance(80).strength(0.9))
+      .force("charge", d3.forceManyBody().strength(-350))
+      .force("center", d3.forceCenter(width / 2, height / 2))
+      .force("x", d3.forceX(width/2).strength(0.03)) // Gentle pull to center X
+      .force("y", d3.forceY(height/2).strength(0.03)) // Gentle pull to center Y
+      .force("collide", d3.forceCollide().radius(d => getNodeRadius(d.group) + 8).iterations(3))
+      .on("tick", ticked);
+
+    zoomBehavior = d3.zoom()
+      .scaleExtent([0.1, 10]) // Generous zoom range
+      .on("zoom", (event) => {
+        g.attr("transform", event.transform);
+        const currentScale = event.transform.k;
+        if (nodeElements) {
+          nodeElements.selectAll("text")
+            .style("display", currentScale > 0.4 ? "inline" : "none")
+            .attr("font-size", Math.max(4, 10 / currentScale) + "px");
+        }
+      });
+    svg.call(zoomBehavior);
+
+    // LINKS
+    linkElements = g.append("g")
+        .attr("class", "links")
+      .selectAll("line")
+      .data(links)
+      .join("line")
+        .attr("class", "link");
+
+    // NODES
+    nodeElements = g.append("g")
+        .attr("class", "nodes")
+      .selectAll("g.node")
+      .data(nodes, d => d.id)
+      .join("g")
+        .attr("class", "node")
+        .call(drag(simulation))
+        .on("mouseover", handleMouseOver)
+        .on("mousemove", handleMouseMove)
+        .on("mouseout", handleMouseOut);
+
+    nodeElements.append("circle")
+      .attr("r", d => getNodeRadius(d.group))
+      .attr("fill", d => colorScale(d.group));
+
+    nodeElements.append("text")
+      .attr("y", d => -(getNodeRadius(d.group) + 6)) // Position text slightly above the circle
+      .text(d => {
+        let label = d.name || d.id;
+        return label.length > 20 ? label.substring(0, 18) + "..." : label;
+      })
+      .style("display", "none"); // Initially hidden, shown by zoom handler
+
+    buildAdjList(); // For hover highlighting
+    document.getElementById('statusMessage').textContent = "Graph rendered.";
+  }
+
+  function ticked() {
+    linkElements
+      .attr("x1", d => d.source.x)
+      .attr("y1", d => d.source.y)
+      .attr("x2", d => d.target.x)
+      .attr("y2", d => d.target.y);
+
+    nodeElements
+      .attr("transform", d => `translate(${d.x},${d.y})`);
+  }
+
+  // --- Load Data and Initialize ---
+  d3.json("my_youtube_data.json")
+    .then(data => {
+      if (!data || !Array.isArray(data)) {
+        throw new Error("Loaded data is not a valid array.");
+      }
+      document.getElementById('statusMessage').textContent = `Loaded ${data.length} items. Processing...`;
+      processHistoryData(data);
+      initializeGraph();
+    })
+    .catch(error => {
+      console.error("Error loading or processing the JSON file:", error);
+      document.getElementById('statusMessage').textContent = `Error: ${error.message}. Ensure 'my_youtube_data.json' is in the same directory and is valid. Try running from a local web server.`;
+      alert(`Error loading data: ${error.message}. Make sure 'my_youtube_data.json' is correct and in the same directory. For local files, use a simple web server (CORS). See console.`);
+    });
+
+</script>
+</body>
+</html>
