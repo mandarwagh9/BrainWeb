@@ -48,6 +48,38 @@ Internet → YouTube → Channels → Videos
 - **Modern Browser** (Chrome, Firefox, Edge…)  
 - **Internet** (for D3.js CDN)
 
+- ## 📥 Get Your YouTube History
+
+1. **Open Google Takeout**  
+   Visit [https://takeout.google.com](https://takeout.google.com) and sign in with your Google account.
+
+2. **Select Data to Export**  
+   - Click **“Deselect all”**.  
+   - Scroll down and check **“YouTube and YouTube Music”** only.
+
+3. **Configure Export**  
+   - Delivery method: **Download link via email**  
+   - Frequency: **Export once**  
+   - File type & size: leave defaults (`.zip`)
+
+4. **Create & Download**  
+   - Click **“Create export”**.  
+   - Google will email you a download link—this can take several minutes to hours.
+
+5. **Extract History HTML**  
+   - Unzip the download.  
+   - Locate `Takeout/YouTube and YouTube Music/history/watch-history.html`.
+
+6. **(Optional) Also grab search history**  
+   - Inside the same Takeout, find `search-history.html` to visualize your YouTube search activity.
+
+---
+
+## 📝 Extract Data (HTML → JSON)
+
+Run the Python script to convert your `watch-history.html` into JSON:
+
+
 ---
 
 ## ⚙️ Installation & Setup
