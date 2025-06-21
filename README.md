@@ -161,14 +161,6 @@ python extractor.py \
 
 ---
 
-## 🔮 Future Enhancements
-
-* ⏳ **Timeline slider** to filter by date
-* 🏷️ **Topic inference** & color clustering
-* 📊 **Analytics dashboard** (most-watched, peak times)
-* 🌐 **Integrate additional sources** (Wikipedia, bookmarks…)
-* 📥 **Export graph** (PNG / JSON)
-
 ---
 
 ## 🤝 Contributing
