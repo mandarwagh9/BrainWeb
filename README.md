@@ -25,7 +25,7 @@ Internet → YouTube → Channels → Videos
 
 ## 📂 Project Structure
 
-
+```
 
 .
 ├── README.md
@@ -38,7 +38,7 @@ Internet → YouTube → Channels → Videos
 ├── Screenshot 2025-05-23 221725.png
 └── LICENSE
 
-
+```
 
 ---
 
