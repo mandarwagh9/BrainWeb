@@ -1,4 +1,3 @@
-```markdown
 # 🧠 Brain‑Web  
 **Turn your YouTube watch history into an explorable knowledge graph.**  
 
@@ -57,7 +56,7 @@ Internet → YouTube → Channels → Videos
    ```bash
    git clone https://github.com/mandarwagh9/Brain-Web.git
    cd Brain-Web
-````
+
 
 2. **(Optional) Create a virtualenv**
 
@@ -162,5 +161,4 @@ Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
 
 ```
 
-Feel free to tweak any section—badges, commands, future plans—and let me know if you’d like to include a live demo link, contributor credits, or anything else!
-```
+
