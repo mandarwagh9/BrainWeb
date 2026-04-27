@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrainWeb 2.0</title>
+  <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+  <div id="app">
+    <nav class="sidebar">
+      <div class="logo"><h1>BrainWeb</h1></div>
+      <ul class="nav-links">
+        <li><a href="#graph" class="nav-link active" data-view="graph">Graph</a></li>
+        <li><a href="#timeline" class="nav-link" data-view="timeline">Timeline</a></li>
+        <li><a href="#dashboard" class="nav-link" data-view="dashboard">Dashboard</a></li>
+        <li><a href="#search" class="nav-link" data-view="search">Search</a></li>
+      </ul>
+      <div class="upload-section">
+        <input type="file" id="fileInput" accept=".html" style="display: none;">
+        <button id="uploadBtn" class="btn-primary">Upload History</button>
+      </div>
+    </nav>
+    <main class="content">
+      <div id="view-graph" class="view active"><h2>Knowledge Graph</h2><div id="graph-container"></div></div>
+      <div id="view-timeline" class="view"><h2>Timeline</h2><div id="timeline-container"></div></div>
+      <div id="view-dashboard" class="view"><h2>Statistics Dashboard</h2><div id="dashboard-container"></div></div>
+      <div id="view-search" class="view">
+        <h2>Search</h2>
+        <div class="search-box"><input type="text" id="searchInput" placeholder="Search videos and channels..."></div>
+        <div id="search-results"></div>
+      </div>
+    </main>
+  </div>
+  <div id="tooltip" class="tooltip"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
