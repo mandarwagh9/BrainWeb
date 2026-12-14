@@ -2,7 +2,7 @@
 
 **Turn your YouTube watch history into an explorable knowledge graph.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-blue)](https://fastapi.tiangolo.com/)
 [![D3.js](https://img.shields.io/badge/D3-v7-orange)](https://d3js.org/)
 [![Vite](https://img.shields.io/badge/Vite-5.0-brightgreen)](https://vitejs.dev/)
@@ -134,7 +134,7 @@ npm run dev
 
 ## 📄 License
 
-Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
+Distributed under the **MIT License**.
 
 ---
 
